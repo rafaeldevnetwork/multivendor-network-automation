@@ -1,30 +1,53 @@
 # multivendor-network-automation
 
-# Multivendor Network Automation
+Automação de rede multivendor em Python: acesso remoto via SSH/API para coleta de dados (ex.: export de configuração) e padronização em massa de dispositivos MikroTik, Cisco e integração com Zabbix.
 
-## O Problema (Contexto)
-Em um ambiente de infraestrutura contemporâneo, a configuração manual de dispositivos de rede (como roteadores, switches e firewalls) resulta em uma lentidão nas operações e uma possibilidade de erros humanos.  A hora que o time de engenharia perde acessando via SSH dezenas de equipamentos para fazer uma simples regra de firewall ou um backup, é hora que não se ganha de volta.
+> Status: estrutura inicial. Ainda não há scripts publicados. Os scripts reais serão adicionados via `/publicar-projeto`, após sanitização de segredos e IPs reais.
 
-## A Solução (Arquitetura Simples)
-Este repositório reúne scripts em Python voltados à orquestração e automação da gestão de redes de diversos fabricantes. A ferramenta acessa os dispositivos de forma remota, realiza coletas de dados (como exportação de configurações) e aplica padronizações em massa e de maneira segura, através de protocolos como SSH e APIs REST.
+## Problema
 
-## Tecnologias Utilizadas
-* **Python 3.x**
-* **Netmiko / Paramiko:** Para conexões seguras via SSH.
-* **python-dotenv:** Para gestão de credenciais seguras.
-* **os & sys:** Manipulação de caminhos e arquivos de log.
+Configurar e fazer backup de dezenas de dispositivos por SSH, um a um, é lento e sujeito a erro humano. Este repositório centraliza essa rotina em scripts reproduzíveis e auditáveis.
 
-## Pré-requisitos e Como Executar
+## Arquitetura
 
-1. **Clone este repositório:**
-   `git clone https://github.com/seu-usuario/multivendor-network-automation.git`
-2. **Crie um ambiente virtual (recomendado):**
-   `python -m venv venv` e ative-o com `source venv/bin/activate` (Linux) ou `venv\Scripts\activate` (Windows).
-3. **Instale as dependências:**backup
+```
+.
+├── src/
+│   ├── mikrotik/   # automação RouterOS via SSH (ver src/mikrotik/README.md)
+│   ├── cisco/      # reservado, sem scripts ainda
+│   └── zabbix/     # reservado, sem scripts ainda
+├── config/
+│   └── devices_mock.yaml   # inventário de teste com IPs RFC 5737
+├── logs/           # saída de execução (*.log ignorados pelo Git)
+├── .env.example    # template de variáveis de ambiente
+└── requirements.txt
+```
+
+Fluxo previsto: o script lê o inventário YAML, obtém credenciais do `.env`, conecta ao dispositivo (Netmiko/Paramiko ou API REST), executa a operação e grava o resultado em `logs/`.
+
+## Tecnologias
+
+- Python 3.9+
+- Netmiko / Paramiko: SSH
+- requests: APIs REST (Zabbix)
+- python-dotenv: credenciais via variáveis de ambiente
+- PyYAML: inventário de dispositivos
+
+## Como usar
+
+1. Clone o repositório:
+   `git clone https://github.com/rafaeldevnetwork/multivendor-network-automation.git`
+2. Crie e ative um ambiente virtual:
+   `python -m venv venv`, depois `source venv/bin/activate` (Linux) ou `venv\Scripts\activate` (Windows)
+3. Instale as dependências:
    `pip install -r requirements.txt`
-4. **Configuração de Variáveis (Segurança):**
-   Crie um arquivo chamado `.env` na raiz do projeto e adicione suas variáveis de ambiente:
-   `ROUTER_USER=admin`
-   `ROUTER_PASS=sua_senha_segura`
-5. **Execute o script desejado:**
-   `python scripts/nome.py`
+4. Configure as variáveis:
+   copie `.env.example` para `.env` e preencha os valores localmente.
+5. Execute o script desejado (quando publicado):
+   `python src/<vendor>/<script>.py`
+
+## Segurança
+
+- `.env`, `secret.key` e logs não são versionados (ver `.gitignore`).
+- `config/devices_mock.yaml` usa apenas IPs de documentação (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) e não contém credenciais.
+- Inventários e exports reais devem ficar fora do repositório.
