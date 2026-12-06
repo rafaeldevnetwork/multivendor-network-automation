@@ -26,3 +26,20 @@ backups/
 
 # Inventario real (use apenas devices_mock.yaml no repositorio)
 config/devices.yaml
+
+# Segredos adicionais e artefatos de equipamentos
+.env.*
+!.env.example
+*.pfx
+*.kdbx
+id_rsa*
+*.ovpn
+*.backup
+
+# Evidencias geradas pelo mikrotik_auditor.py (saida real de roteadores)
+evidencias_auditoria/
+
+# Caches de ferramentas
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
