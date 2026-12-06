@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MikroTik Automation Hub</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-effects">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+
+    <!-- TELA DE LOGIN -->
+    <div class="login-wrapper" id="loginWrapper">
+        <div class="glass-panel login-card">
+            <h1>MikroTik <span class="accent-text">Auto</span></h1>
+            <p style="color: var(--text-muted); margin-top: -10px;">Acesso ao RouterOS</p>
+            <form id="loginForm" class="login-inputs">
+                <input type="text" id="host" placeholder="IP do Roteador (ex: 192.0.2.1)" required>
+                <input type="text" id="username" placeholder="Usuário" required>
+                <input type="password" id="password" placeholder="Senha">
+                <button type="submit" class="btn primary-btn" id="btnConnect" style="margin-top: 10px;">Conectar Seguramente</button>
+            </form>
+            <div id="loginStatus" class="status-msg hidden"></div>
+        </div>
+    </div>
+
+    <!-- APP LAYOUT -->
+    <div class="app-layout hidden" id="appLayout">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-logo">MikroTik <span class="accent-text">Auto</span></div>
+            <div style="font-size: 0.8rem; text-align: center; color: var(--text-muted); margin-top: -25px;" id="sidebarRouterIP"></div>
+            
+            <nav class="nav-menu" style="margin-top: 20px;">
+                <div class="nav-item active" onclick="switchView('dashboard')" id="nav-dashboard">🏠 Dashboard</div>
+                <div class="nav-item" onclick="switchView('auditoria')" id="nav-auditoria">📊 Auditoria de Segurança</div>
+                <div class="nav-item" onclick="toggleConfigMenu()" id="nav-configuracao">⚙️ Configurações</div>
+                <div id="sidebarConfigMenu" class="sidebar-submenu-container" style="max-height: 0; overflow: hidden; transition: all 0.3s ease-out; margin-left: 1rem; border-left: 1px solid var(--glass-border);">
+                    <!-- Config categories injected here by JS -->
+                </div>
+                <div class="nav-item" onclick="switchView('ferramentas')" id="nav-ferramentas">🛠️ Ferramentas</div>
+                <div class="nav-item hidden" onclick="switchView('wireless')" id="nav-wireless">📡 Otimizador Wireless</div>
+            </nav>
+            
+            <div style="margin-top: auto;">
+                <button class="btn secondary-btn" style="width: 100%; border-color: var(--error); color: var(--error);" onclick="logout()">Desconectar</button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            <!-- VIEW: DASHBOARD -->
+            <div id="view-dashboard">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Painel de Recursos</h2>
+                    <span id="dashboard-refresh-text" style="font-size: 0.8rem; color: var(--text-muted);">Atualizando em 60s...</span>
+                </div>
+                
+                <div id="dashboardLoader" class="loader hidden">
+                    <div class="spinner"></div>
+                    <p>Coletando métricas do RouterOS...</p>
+                </div>
+                
+                <div id="dashboardGrid" class="dashboard-grid"></div>
+                
+                <div style="margin-top: 30px; display: flex; gap: 15px; flex-wrap: wrap;">
+                    <button class="btn secondary-btn" style="flex: 1; min-width: 200px; border-color: var(--accent); color: var(--accent);" onclick="sendSystemAction('reboot')">🔄 Reiniciar Equipamento</button>
+                    <button class="btn secondary-btn" style="flex: 1; min-width: 200px; border-color: var(--error); color: var(--error);" onclick="sendSystemAction('shutdown')">🛑 Desligar Equipamento</button>
+                </div>
+            </div>
+
+            <!-- VIEW: AUDITORIA -->
+            <div id="view-auditoria" class="hidden">
+                <div id="auditMenu">
+                    <h2 style="margin-bottom: 1rem;">Auditoria de Segurança</h2>
+                    <p style="color: var(--text-muted);">Verifique pontos cegos e garanta as melhores práticas na sua rede.</p>
+                    <div class="scenario-grid">
+                        <div class="scenario-card special-card" onclick="runAudit('completa')">
+                            <h3>🔍 Auditoria Completa</h3>
+                            <p>Executa todos os cenários disponíveis para uma varredura profunda.</p>
+                        </div>
+                        <div class="scenario-card" onclick="runAudit('borda')">
+                            <h3>🌐 Roteador de Borda</h3>
+                            <p>Análise de filtros BGP, ASN, sessões e vazamento de rotas.</p>
+                        </div>
+                        <div class="scenario-card" onclick="runAudit('concentrador')">
+                            <h3>👥 Concentrador PPPoE</h3>
+                            <p>Segurança de Profiles, restrição de logins e pools IP.</p>
+                        </div>
+                        <div class="scenario-card" onclick="runAudit('core')">
+                            <h3>⚡ Core da Rede (OSPF)</h3>
+                            <p>Verificação de autenticação de roteamento e instabilidades OSPF.</p>
+                        </div>
+                        <div class="scenario-card" onclick="runAudit('acessos')">
+                            <h3>🔑 Acessos e Permissões</h3>
+                            <p>Validação de senhas, usuários, grupos e serviços abertos (SSH/Winbox).</p>
+                        </div>
+                        <div class="scenario-card" onclick="runAudit('seguranca')">
+                            <h3>🛡️ Segurança Local (Firewall)</h3>
+                            <p>Regras de drop, input e proteção direta ao equipamento.</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="auditLoader" class="loader hidden">
+                    <div class="spinner"></div>
+                    <p>Realizando auditoria (isso pode demorar vários segundos)...</p>
+                </div>
+
+                <div id="auditResults" class="hidden">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h2>Resultados da Auditoria</h2>
+                        <button class="btn secondary-btn" onclick="voltarAuditoria()">⬅ Voltar aos Cenários</button>
+                    </div>
+                    <div id="auditContent"></div>
+                </div>
+            </div>
+
+            <!-- VIEW: CONFIGURACAO -->
+            <div id="view-configuracao" class="hidden">
+                <div id="configMenu">
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); opacity: 0.5; margin-top: 50px;">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">⚙️</div>
+                        <h3>Selecione uma configuração no menu lateral</h3>
+                    </div>
+                </div>
+
+                <div id="configFormContainer" class="hidden glass-panel" style="padding: 2rem;">
+                    <h2 id="configFormTitle" style="margin-bottom: 15px;">Configuração</h2>
+                    <form id="configForm">
+                        <div id="configParams" class="params-grid"></div>
+                        <div style="margin-top: 20px; display: flex; gap: 10px;">
+                            <button type="submit" class="btn primary-btn" id="btnApplyConfig" style="flex: 1;">Aplicar no Roteador</button>
+                            <button type="button" class="btn secondary-btn hidden" id="btnRemoveConfig" onclick="removerConfiguracaoDireto()" style="flex: 1; border-color: #ef4444; color: #ef4444;">Excluir Existente</button>
+                        </div>
+                        <div style="margin-top: 10px;">
+                            <button type="button" class="btn secondary-btn" style="width: 100%;" onclick="voltarConfiguracao()">⬅ Voltar</button>
+                        </div>
+                    </form>
+                    <div id="configLoader" class="loader hidden">
+                        <div class="spinner"></div>
+                        <p>Aplicando e Validando...</p>
+                    </div>
+                    <div id="configResult" class="status-msg"></div>
+                </div>
+            </div>
+
+            <!-- VIEW: FERRAMENTAS -->
+            <div id="view-ferramentas" class="hidden">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2>Ferramentas de Diagnóstico</h2>
+                </div>
+                
+                <div class="glass-panel" style="padding: 2rem; margin-bottom: 20px;">
+                    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <div style="flex: 1;">
+                            <label style="color: var(--text-muted); font-size: 0.8rem;">FERRAMENTA</label>
+                            <select id="toolSelector" class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;" onchange="updateToolInputs()">
+                                <option value="ping">Ping</option>
+                                <option value="traceroute">Traceroute</option>
+                                <option value="mac-ping">MAC Ping</option>
+                                <option value="btest">Bandwidth Test</option>
+                                <option value="torch">Torch (Monitoramento)</option>
+                                <option value="ip-scan">IP Scan</option>
+                                <option value="profile">Profile (Uso de CPU)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="toolInputs" style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px;">
+                        <!-- Inputs dinâmicos renderizados via JS -->
+                    </div>
+
+                    <button class="btn accent-btn" id="btnRunTool" onclick="runTool()">Executar Ferramenta</button>
+                    
+                    <div id="toolLoader" class="loader hidden" style="margin-top: 20px;">
+                        <div class="spinner"></div>
+                        <p>Aguarde, coletando dados (isso pode levar alguns segundos)...</p>
+                    </div>
+                </div>
+
+                <div class="glass-panel" style="padding: 1rem;">
+                    <h3 style="margin-bottom: 10px; font-size: 1rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">Console de Saída</h3>
+                    <pre id="toolOutput" style="background: rgba(0,0,0,0.5); padding: 15px; border-radius: 6px; color: #a3ff00; min-height: 200px; max-height: 400px; overflow-y: auto; font-family: monospace; white-space: pre-wrap; margin: 0;"></pre>
+                </div>
+            </div>
+
+            <!-- VIEW: WIRELESS -->
+            <div id="view-wireless" class="hidden">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2>Otimizador Inteligente de Redes Wireless 📡</h2>
+                </div>
+                
+                <div class="glass-panel" style="padding: 2rem; margin-bottom: 20px; text-align: center;">
+                    <p style="color: var(--text-muted); margin-bottom: 20px;">Varremos todas as interfaces sem fio deste equipamento em busca de inconsistências e configurações fora das melhores práticas de telecomunicações.</p>
+                    <button class="btn accent-btn" id="btnScanWireless" onclick="scanWireless()">Iniciar Varredura e Análise</button>
+                </div>
+                
+                <div id="wirelessLoader" class="loader hidden" style="margin-top: 20px;">
+                    <div class="spinner"></div>
+                    <p>Analisando frequências, canais e protocolos...</p>
+                </div>
+                
+                <div id="wirelessResults" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+                    <!-- Resultados injetados aqui -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- Credenciais Helper ---
+        function getCredentials() {
+            return {
+                host: document.getElementById('host').value,
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value
+            };
+        }
+
+        // --- Login Screen Validators ---
+        document.getElementById('host').addEventListener('blur', (e) => {
+            const val = e.target.value.trim();
+            if (val) {
+                if (!validarIP(val)) {
+                    setFieldInvalid(e.target, "Endereço IP ou Domínio inválido!");
+                } else {
+                    setFieldValid(e.target);
+                }
+            }
+        });
+        document.getElementById('host').addEventListener('input', (e) => setFieldValid(e.target));
+        
+        document.getElementById('username').addEventListener('blur', (e) => {
+            const val = e.target.value.trim();
+            if (val && !validarTextoSeguro(val)) {
+                setFieldInvalid(e.target, 'Caracteres não permitidos encontrados.');
+            } else {
+                setFieldValid(e.target);
+            }
+        });
+        document.getElementById('username').addEventListener('input', (e) => setFieldValid(e.target));
+
+        // --- Connection / Login ---
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const invalidFields = document.getElementById('loginForm').querySelectorAll('input[data-invalid="true"]');
+            if (invalidFields.length > 0) {
+                invalidFields[0].focus();
+                return;
+            }
+
+            const btn = document.getElementById('btnConnect');
+            const status = document.getElementById('loginStatus');
+            
+            btn.innerHTML = "Conectando...";
+            btn.disabled = true;
+            status.classList.add('hidden');
+            
+            try {
+                const res = await fetch('/api/test_connection', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(getCredentials())
+                });
+                const data = await res.json();
+                
+                if(data.status === 'success') {
+                    // Salvar na sessão para manter login após F5
+                    sessionStorage.setItem('mikrotik_host', getCredentials().host);
+                    sessionStorage.setItem('mikrotik_user', getCredentials().username);
+                    sessionStorage.setItem('mikrotik_pass', getCredentials().password);
+
+                    document.getElementById('loginWrapper').classList.add('hidden');
+                    document.getElementById('appLayout').classList.remove('hidden');
+                    document.getElementById('sidebarRouterIP').textContent = document.getElementById('host').value;
+                    
+                    loadConfigOptions();
+                    switchView('dashboard');
+                } else {
+                    status.classList.remove('hidden');
+                    status.classList.remove('success');
+                    status.classList.add('error');
+                    status.innerText = `❌ ${data.message}`;
+                }
+            } catch (err) {
+                status.classList.remove('hidden');
+                status.classList.remove('success');
+                status.classList.add('error');
+                status.innerText = `❌ Erro de rede ou credenciais inválidas.`;
+            } finally {
+                btn.innerHTML = "Conectar Seguramente";
+                btn.disabled = false;
+            }
+        });
+
+        function logout() {
+            sessionStorage.removeItem('mikrotik_host');
+            sessionStorage.removeItem('mikrotik_user');
+            sessionStorage.removeItem('mikrotik_pass');
+            
+            document.getElementById('appLayout').classList.add('hidden');
+            document.getElementById('loginWrapper').classList.remove('hidden');
+            document.getElementById('password').value = '';
+            document.getElementById('btnConnect').innerHTML = "Conectar Seguramente";
+            document.getElementById('btnConnect').disabled = false;
+            stopDashboardTimer();
+        }
+
+        // --- View Switching ---
+        function switchView(viewName) {
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-configuracao').classList.add('hidden');
+            document.getElementById('view-auditoria').classList.add('hidden');
+            document.getElementById('view-ferramentas').classList.add('hidden');
+            document.getElementById('view-wireless').classList.add('hidden');
+            
+            document.getElementById('nav-dashboard').classList.remove('active');
+            document.getElementById('nav-configuracao').classList.remove('active');
+            document.getElementById('nav-auditoria').classList.remove('active');
+            document.getElementById('nav-ferramentas').classList.remove('active');
+            document.getElementById('nav-wireless').classList.remove('active');
+            
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            const navBtn = document.getElementById(`nav-${viewName}`);
+            if (navBtn) navBtn.classList.add('active');
+            
+            if (viewName === 'dashboard') {
+                fetchDashboard();
+            } else {
+                stopDashboardTimer();
+            }
+        }
+
+        // --- Dashboard Logic ---
+        let dashboardTimer = null;
+        let dashboardCountdown = null;
+        
+        function stopDashboardTimer() {
+            clearTimeout(dashboardTimer);
+            clearInterval(dashboardCountdown);
+        }
+
+        async function fetchDashboard() {
+            stopDashboardTimer();
+            const loader = document.getElementById('dashboardLoader');
+            const grid = document.getElementById('dashboardGrid');
+            const refreshText = document.getElementById('dashboard-refresh-text');
+            
+            if (grid.innerHTML === '') loader.classList.remove('hidden');
+            
+            try {
+                const res = await fetch('/api/dashboard_metrics', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(getCredentials())
+                });
+                const data = await res.json();
+                loader.classList.add('hidden');
+                
+                if(data.status === 'success') {
+                    const m = data.metrics;
+                    grid.innerHTML = `
+                        <div class="metric-card">
+                            <span class="metric-title">CPU Load</span>
+                            <span class="metric-value">${m.cpu_load}</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-title">Memória Livre</span>
+                            <span class="metric-value">${m.free_memory}</span>
+                            <span class="metric-sub">Total: ${m.total_memory}</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-title">Uptime</span>
+                            <span class="metric-value" style="font-size: 1.5rem;">${m.uptime}</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-title">Usuários Ativos</span>
+                            <span class="metric-value">${m.active_users}</span>
+                            <span class="metric-sub">PPPoE Ativos: ${m.active_ppp}</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-title">Hardware & OS</span>
+                            <span class="metric-value" style="font-size: 1.2rem;">${m.board_name}</span>
+                            <span class="metric-sub">${m.version}</span>
+                        </div>
+                    `;
+                    
+                    if (m.has_wireless) {
+                        document.getElementById('nav-wireless').classList.remove('hidden');
+                    } else {
+                        document.getElementById('nav-wireless').classList.add('hidden');
+                    }
+                }
+            } catch(e) {
+                loader.classList.add('hidden');
+            }
+            
+            let cd = 60;
+            refreshText.innerText = `Atualizando em ${cd}s...`;
+            dashboardCountdown = setInterval(() => {
+                cd--;
+                refreshText.innerText = `Atualizando em ${cd}s...`;
+                if(cd <= 0) {
+                    clearInterval(dashboardCountdown);
+                    fetchDashboard();
+                }
+            }, 1000);
+        }
+
+        // --- Auditoria ---
+        async function runAudit(cenario) {
+            const loader = document.getElementById('auditLoader');
+            const resultsDiv = document.getElementById('auditResults');
+            const contentDiv = document.getElementById('auditContent');
+            const scenarioGrid = document.querySelector('.scenario-grid');
+            
+            scenarioGrid.classList.add('hidden');
+            loader.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+            
+            try {
+                const payload = {...getCredentials(), cenario};
+                const res = await fetch('/api/audit', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                loader.classList.add('hidden');
+                resultsDiv.classList.remove('hidden');
+                
+                if(data.status === 'success') {
+                    let html = `<p class="badge">Versão Detectada: <strong>${data.versao}</strong></p>`;
+                    for (const [chave, saida] of Object.entries(data.resultados)) {
+                        const analise = data.analises[chave] || [];
+                        
+                        let analiseHtml = "";
+                        if (analise.length === 0) {
+                            analiseHtml = `<p class="success-text" style="color: var(--success); margin: 10px 0;">✅ Nenhuma melhoria sugerida (OK).</p>`;
+                        } else {
+                            analiseHtml = `<ul class="melhorias-list" style="margin: 10px 0 15px 20px; color: #fbbf24;">`;
+                            analise.forEach(m => {
+                                analiseHtml += `<li style="margin-bottom: 5px;">⚠️ ${m}</li>`;
+                            });
+                            analiseHtml += `</ul>`;
+                        }
+
+                        html += `<div class="result-block" style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                                    <h4 style="margin-bottom: 10px; color: var(--primary);">${chave.toUpperCase()}</h4>
+                                    ${analiseHtml}`;
+                                    
+                        const parsed = data.resultados_parsed[chave];
+                        if (parsed && parsed.length > 0) {
+                            html += `<div class="parsed-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 15px;">`;
+                            parsed.forEach(item => {
+                                html += `<div class="parsed-card" style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); font-size: 0.85rem;">`;
+                                for (const [k, v] of Object.entries(item)) {
+                                    html += `<div><strong style="color:var(--accent);">${k}:</strong> <span style="color:#ccc;">${v}</span></div>`;
+                                }
+                                html += `</div>`;
+                            });
+                            html += `</div>`;
+                        } else {
+                            html += `<p style="color:var(--text-muted); font-size: 0.85rem; margin-bottom: 10px;">(Visualização estruturada via Cards indisponível ou vazia para este módulo)</p>`;
+                        }
+
+                        html += `   <button class="btn" style="background: rgba(255,255,255,0.1); padding: 5px 10px; font-size: 0.8rem;" onclick="document.getElementById('raw_${chave}').classList.toggle('hidden')">Exibir Saída Bruta (Console)</button>
+                                    <pre id="raw_${chave}" class="hidden" style="margin-top: 10px;"><code>${saida}</code></pre>
+                                 </div>`;
+                    }
+                    contentDiv.innerHTML = html;
+                } else {
+                    contentDiv.innerHTML = `<p class="error">Erro: ${data.message}</p>`;
+                }
+            } catch(e) {
+                loader.classList.add('hidden');
+                resultsDiv.classList.remove('hidden');
+                contentDiv.innerHTML = `<p class="error">Erro ao conectar com a API.</p>`;
+            }
+        }
+        
+        function validarIP(ipStr) {
+            const parts = ipStr.split('/');
+            if (parts.length > 2) return false;
+            
+            const ip = parts[0];
+            const cidr = parts[1];
+            
+            const ipv4Regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+            
+            if (!ipv4Regex.test(ip)) return false;
+            
+            if (cidr !== undefined) {
+                const c = parseInt(cidr, 10);
+                if (isNaN(c) || c < 0 || c > 32) return false;
+            }
+            return true;
+        }
+
+        function validarMultiplosIPs(ipsStr) {
+            const ips = ipsStr.split(',').map(s => s.trim());
+            return ips.every(ip => ip.length > 0 && validarIP(ip));
+        }
+
+        function validarMac(macStr) {
+            return /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/i.test(macStr);
+        }
+
+        function validarNumero(numStr) {
+            return /^\d+$/.test(numStr) && parseInt(numStr, 10) >= 0;
+        }
+
+        function validarTextoSeguro(texto) {
+            // Evita aspas duplas, interrogação ou barra invertida soltas que podem quebrar comandos no Mikrotik
+            return !/["?\\]/.test(texto);
+        }
+
+        function setFieldInvalid(el, msg) {
+            el.style.borderColor = '#ef4444';
+            el.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+            el.title = msg;
+            el.dataset.invalid = "true";
+        }
+
+        function setFieldValid(el) {
+            el.style.borderColor = 'var(--glass-border)';
+            el.style.backgroundColor = 'rgba(0,0,0,0.2)';
+            el.title = "";
+            el.dataset.invalid = "false";
+        }
+
+        let currentConfigId = null;
+        let currentConfigParams = [];
+        let autoReturnTimer = null;
+        let dynamicRevertCmd = null;
+
+        function stopAutoReturn() {
+            clearTimeout(autoReturnTimer);
+            if (window.cdInterval) clearInterval(window.cdInterval);
+            const cdElem = document.getElementById('countdownText');
+            if (cdElem) cdElem.remove();
+        }
+
+        function startAutoReturn() {
+            stopAutoReturn();
+            autoReturnTimer = setTimeout(() => voltarConfiguracao(), 20000);
+            
+            let cd = 20;
+            const cdElem = document.createElement('div');
+            cdElem.id = 'countdownText';
+            cdElem.style = "margin-top: 10px; color: #aaa; font-size: 0.9em;";
+            document.getElementById('configResult').appendChild(cdElem);
+            
+            window.cdInterval = setInterval(() => {
+                cd--;
+                if (cd <= 0) {
+                    clearInterval(window.cdInterval);
+                } else if (document.getElementById('countdownText')) {
+                    document.getElementById('countdownText').innerText = `Retornando automaticamente em ${cd}s...`;
+                }
+            }, 1000);
+            
+            cdElem.innerText = `Retornando automaticamente em ${cd}s...`;
+        }
+
+        async function loadConfigOptions() {
+            const container = document.getElementById('sidebarConfigMenu');
+            if(container.children.length > 0) return;
+
+            const res = await fetch('/api/config_options', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({versao: 'v7'})
+            });
+            const data = await res.json();
+            
+            if(data.status === 'success') {
+                window.loadedConfigOptions = data.opcoes;
+                
+                // Group by category
+                const groups = {};
+                data.opcoes.forEach(opt => {
+                    if(!groups[opt.categoria]) groups[opt.categoria] = [];
+                    groups[opt.categoria].push(opt);
+                });
+
+                // Sort categories and render
+                const sortedCategories = Object.keys(groups).sort();
+                
+                let html = '';
+                sortedCategories.forEach(cat => {
+                    html += `
+                        <div class="nav-category">
+                            <div class="nav-category-header" onclick="this.parentElement.classList.toggle('expanded')">
+                                ${cat}
+                            </div>
+                            <div class="nav-submenu">
+                    `;
+                    groups[cat].sort((a,b) => a.descricao.localeCompare(b.descricao)).forEach(opt => {
+                        html += `<div class="nav-subitem" id="nav-conf-${opt.id}" onclick="abrirConfiguracao('${opt.id}', '${opt.descricao}')">${opt.descricao}</div>`;
+                    });
+                    html += `</div></div>`;
+                });
+                
+                container.innerHTML = html;
+                
+                // Expand the first category by default so it's not completely empty
+                const firstCategory = container.querySelector('.nav-category');
+                if (firstCategory) {
+                    firstCategory.classList.add('expanded');
+                }
+            }
+        }
+
+        function toggleConfigMenu() {
+            switchView('configuracao');
+            const menu = document.getElementById('sidebarConfigMenu');
+            // Use clientHeight or a class to toggle safely
+            if (menu.style.maxHeight === '0px' || menu.style.maxHeight === '' || menu.style.maxHeight === '0') {
+                menu.style.maxHeight = '2000px';
+                menu.style.marginBottom = '10px';
+                document.getElementById('nav-configuracao').classList.add('active');
+            } else {
+                menu.style.maxHeight = '0px';
+                menu.style.marginBottom = '0px';
+            }
+        }
+
+        function abrirConfiguracao(configId, configDesc) {
+            // Remove active classes from sidebar subitems
+            document.querySelectorAll('.nav-subitem').forEach(el => el.classList.remove('active'));
+            const clickedEl = document.getElementById(`nav-conf-${configId}`);
+            if(clickedEl) clickedEl.classList.add('active');
+
+            // Switch to config view
+            switchView('configuracao');
+
+            const formContainer = document.getElementById('configFormContainer');
+            const paramsGrid = document.getElementById('configParams');
+            const resultDiv = document.getElementById('configResult');
+            const configMenu = document.getElementById('configMenu');
+            
+            resultDiv.innerHTML = '';
+            paramsGrid.innerHTML = '';
+            
+            configMenu.classList.add('hidden');
+            formContainer.classList.remove('hidden');
+            
+            currentConfigId = configId;
+            document.getElementById('configFormTitle').textContent = configDesc;
+            
+            const configData = window.loadedConfigOptions.find(o => o.id === currentConfigId);
+            currentConfigParams = configData.parametros;
+            
+            const removeBtn = document.getElementById('btnRemoveConfig');
+            if (configData && configData.has_revert) {
+                removeBtn.classList.remove('hidden');
+            } else {
+                removeBtn.classList.add('hidden');
+            }
+
+            currentConfigParams.forEach(param => {
+                const div = document.createElement('div');
+                div.className = 'input-group';
+                
+                if (param === 'interface' || param === 'in_interface' || param === 'out_interface') {
+                    div.innerHTML = `
+                        <label>${param.toUpperCase()}</label>
+                        <select id="param_${param}" ${param === 'interface' ? 'required' : ''} class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            <option value="">Carregando interfaces...</option>
+                        </select>
+                    `;
+                    paramsGrid.appendChild(div);
+                    loadInterfacesDropdown(param);
+                } else if (param === 'mascara') {
+                    div.innerHTML = `
+                        <label>BARRAMENTO / MÁSCARA</label>
+                        <select id="param_${param}" required class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            <option value="">Selecione o barramento...</option>
+                            <option value="255.255.255.255">/32 (255.255.255.255)</option>
+                            <option value="255.255.255.254">/31 (255.255.255.254)</option>
+                            <option value="255.255.255.252">/30 (255.255.255.252)</option>
+                            <option value="255.255.255.248">/29 (255.255.255.248)</option>
+                            <option value="255.255.255.240">/28 (255.255.255.240)</option>
+                            <option value="255.255.255.224">/27 (255.255.255.224)</option>
+                            <option value="255.255.255.192">/26 (255.255.255.192)</option>
+                            <option value="255.255.255.128">/25 (255.255.255.128)</option>
+                            <option value="255.255.255.0">/24 (255.255.255.0)</option>
+                            <option value="255.255.254.0">/23 (255.255.254.0)</option>
+                            <option value="255.255.252.0">/22 (255.255.252.0)</option>
+                            <option value="255.255.248.0">/21 (255.255.248.0)</option>
+                            <option value="255.255.240.0">/20 (255.255.240.0)</option>
+                            <option value="255.255.224.0">/19 (255.255.224.0)</option>
+                            <option value="255.255.192.0">/18 (255.255.192.0)</option>
+                            <option value="255.255.128.0">/17 (255.255.128.0)</option>
+                            <option value="255.255.0.0">/16 (255.255.0.0)</option>
+                            <option value="255.254.0.0">/15 (255.254.0.0)</option>
+                            <option value="255.252.0.0">/14 (255.252.0.0)</option>
+                            <option value="255.248.0.0">/13 (255.248.0.0)</option>
+                            <option value="255.240.0.0">/12 (255.240.0.0)</option>
+                            <option value="255.224.0.0">/11 (255.224.0.0)</option>
+                            <option value="255.192.0.0">/10 (255.192.0.0)</option>
+                            <option value="255.128.0.0">/9 (255.128.0.0)</option>
+                            <option value="255.0.0.0">/8 (255.0.0.0)</option>
+                        </select>
+                    `;
+                    paramsGrid.appendChild(div);
+                } else if (param === 'grupo') {
+                    div.innerHTML = `
+                        <label>GRUPO DO USUÁRIO</label>
+                        <select id="param_${param}" required class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            <option value="">Selecione o grupo...</option>
+                            <option value="read">Leitura (read)</option>
+                            <option value="write">Escrita (write)</option>
+                            <option value="full">Acesso Total (full)</option>
+                            <option value="_novo_">+ Criar Novo Grupo...</option>
+                        </select>
+                        <div id="novo_grupo_container" class="hidden" style="margin-top: 10px; padding: 10px; border: 1px dashed var(--glass-border); border-radius: 6px; background: rgba(0,0,0,0.1);">
+                            <label>NOME DO NOVO GRUPO</label>
+                            <input type="text" id="novo_grupo_nome" placeholder="Ex: grupo_suporte" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px; margin-bottom: 10px;">
+                            <label>PERMISSÕES DO GRUPO</label>
+                            <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 5px;">
+                                <label><input type="checkbox" name="permissoes_grupo" value="leitura" checked> Leitura Básica (Configurações)</label>
+                                <label><input type="checkbox" name="permissoes_grupo" value="escrita"> Modificação (Pode alterar configurações)</label>
+                                <label><input type="checkbox" name="permissoes_grupo" value="winbox"> Acesso Visual (Winbox / WebFig)</label>
+                                <label><input type="checkbox" name="permissoes_grupo" value="terminal"> Acesso Remoto (SSH / Telnet)</label>
+                            </div>
+                        </div>
+                    `;
+                    paramsGrid.appendChild(div);
+
+                    setTimeout(() => {
+                        const selectGrupo = document.getElementById(`param_${param}`);
+                        const containerNovo = document.getElementById('novo_grupo_container');
+                        const inputNome = document.getElementById('novo_grupo_nome');
+                        
+                        selectGrupo.addEventListener('change', (e) => {
+                            if(e.target.value === '_novo_') {
+                                containerNovo.classList.remove('hidden');
+                                inputNome.required = true;
+                            } else {
+                                containerNovo.classList.add('hidden');
+                                inputNome.required = false;
+                            }
+                        });
+                    }, 50);
+                } else if (param.startsWith('chain_')) {
+                    const chainType = param.split('_')[1];
+                    let options = '';
+                    if (chainType === 'filter') {
+                        options = '<option value="input">input</option><option value="forward">forward</option><option value="output">output</option>';
+                    } else if (chainType === 'nat') {
+                        options = '<option value="srcnat">srcnat</option><option value="dstnat">dstnat</option>';
+                    } else if (chainType === 'mangle' || chainType === 'raw') {
+                        options = '<option value="prerouting">prerouting</option><option value="input">input</option><option value="forward">forward</option><option value="output">output</option><option value="postrouting">postrouting</option>';
+                    }
+                    div.innerHTML = `
+                        <label>CHAIN (${chainType.toUpperCase()})</label>
+                        <select id="param_${param}" required class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            ${options}
+                        </select>
+                    `;
+                    paramsGrid.appendChild(div);
+                } else if (param.startsWith('action_')) {
+                    const actionType = param.split('_')[1];
+                    let options = '';
+                    if (actionType === 'filter' || actionType === 'raw') {
+                        options = '<option value="accept">accept</option><option value="drop">drop</option><option value="reject">reject</option><option value="return">return</option><option value="tarpit">tarpit</option><option value="fasttrack-connection">fasttrack-connection</option>';
+                    } else if (actionType === 'nat') {
+                        options = '<option value="masquerade">masquerade</option><option value="src-nat">src-nat</option><option value="dst-nat">dst-nat</option><option value="redirect">redirect</option><option value="netmap">netmap</option><option value="accept">accept</option>';
+                    } else if (actionType === 'mangle') {
+                        options = '<option value="mark-connection">mark-connection</option><option value="mark-packet">mark-packet</option><option value="mark-routing">mark-routing</option><option value="change-ttl">change-ttl</option><option value="change-mss">change-mss</option><option value="accept">accept</option>';
+                    }
+                    div.innerHTML = `
+                        <label>ACTION (${actionType.toUpperCase()})</label>
+                        <select id="param_${param}" required class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            ${options}
+                        </select>
+                    `;
+                    paramsGrid.appendChild(div);
+                } else if (param === 'protocol') {
+                    div.innerHTML = `
+                        <label>PROTOCOL</label>
+                        <select id="param_${param}" class="modern-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                            <option value="">Qualquer (Opcional)</option>
+                            <option value="tcp">tcp</option>
+                            <option value="udp">udp</option>
+                            <option value="icmp">icmp</option>
+                            <option value="gre">gre</option>
+                            <option value="ipsec-esp">ipsec-esp</option>
+                            <option value="ipsec-ah">ipsec-ah</option>
+                            <option value="ospf">ospf</option>
+                        </select>
+                    `;
+                    paramsGrid.appendChild(div);
+                } else if (param.includes('senha')) {
+                    div.innerHTML = `
+                        <label>${param.toUpperCase()}</label>
+                        <input type="password" id="param_${param}" placeholder="Valor para ${param}" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                    `;
+                    paramsGrid.appendChild(div);
+                } else {
+                    const isOptional = ['src_address', 'dst_address', 'src_port', 'dst_port', 'comentario', 'to_addresses', 'to_ports', 'new_routing_mark', 'new_connection_mark', 'new_packet_mark'].includes(param);
+                    let extraHtml = '';
+                    if (param === 'servidores') {
+                        extraHtml = `
+                            <button type="button" class="btn secondary-btn" style="margin-top: 10px; font-size: 0.8rem; padding: 5px 10px; border-color: var(--accent); color: var(--accent);" onclick="testarDnsSugestoes(this, 'param_${param}')">⚡ Procurar Melhores DNS</button>
+                            <div id="dnsSuggestionsContainer" style="margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap;"></div>
+                        `;
+                    }
+                    let ph = `Valor para ${param}`;
+                    if (param === 'upload_limit' || param === 'download_limit') {
+                        ph = "Ex: 10M, 512k, 1G";
+                    }
+                    div.innerHTML = `
+                        <label>${param.toUpperCase()}${isOptional ? ' (Opcional)' : ''}</label>
+                        <input type="text" id="param_${param}" placeholder="${ph}" ${isOptional ? '' : 'required'} style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;">
+                        ${extraHtml}
+                    `;
+                    paramsGrid.appendChild(div);
+                }
+            });
+
+            // Aplicar filtros de validação em todos os inputs gerados
+            currentConfigParams.forEach(param => {
+                const ipParams = ['ip', 'gateway', 'inicio_ip', 'fim_ip', 'rede', 'dns_server', 'destino', 'src_ip', 'servidores', 'host', 'src_address', 'dst_address', 'to_addresses'];
+                const numParams = ['porta', 'vlan_id', 'id_rota', 'src_port', 'dst_port', 'to_ports'];
+                const macParams = ['mac', 'mac_address'];
+                
+                const inputElement = document.getElementById(`param_${param}`);
+                if (inputElement && inputElement.tagName === 'INPUT') {
+                    inputElement.addEventListener('blur', (e) => {
+                        const val = e.target.value.trim();
+                        // Só validar se não estiver vazio
+                        if (val) {
+                            let isValid = true;
+                            let msg = "Valor inválido!";
+                            
+                            if (ipParams.includes(param)) {
+                                isValid = (param === 'servidores') ? validarMultiplosIPs(val) : validarIP(val);
+                                msg = "Endereço de rede ou IP inválido!";
+                            } else if (numParams.includes(param)) {
+                                isValid = validarNumero(val);
+                                msg = "Este campo deve conter apenas números positivos!";
+                            } else if (macParams.includes(param)) {
+                                isValid = validarMac(val);
+                                msg = "Endereço MAC inválido! (Use formato XX:XX:XX:XX:XX:XX)";
+                            } else if (param !== 'senha') {
+                                // Para nomes, comentários e textos gerais (exclui senha)
+                                isValid = validarTextoSeguro(val);
+                                msg = 'Caracteres não permitidos encontrados (evite aspas ", ? ou \\)';
+                            }
+
+                            if (!isValid) {
+                                setFieldInvalid(e.target, msg);
+                            } else {
+                                setFieldValid(e.target);
+                            }
+                        } else {
+                            setFieldValid(e.target);
+                        }
+                    });
+
+                    // Remove erro enquanto digita
+                    inputElement.addEventListener('input', (e) => {
+                        setFieldValid(e.target);
+                    });
+                }
+            });
+        }
+
+        async function loadInterfacesDropdown(paramId) {
+            const select = document.getElementById(`param_${paramId}`);
+            try {
+                const payload = getCredentials();
+                const res = await fetch('/api/interfaces_info', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    select.innerHTML = '<option value="">Selecione uma interface...</option>';
+                    
+                    const comIp = data.interfaces.filter(i => i.has_ip);
+                    const semIp = data.interfaces.filter(i => !i.has_ip);
+                    
+                    if (comIp.length > 0) {
+                        const optGroup = document.createElement('optgroup');
+                        optGroup.label = 'Já Configurados com IP';
+                        comIp.forEach(i => {
+                            const opt = document.createElement('option');
+                            opt.value = i.name;
+                            opt.textContent = `${i.name} (IP: ${i.ips.join(', ')})`;
+                            optGroup.appendChild(opt);
+                        });
+                        select.appendChild(optGroup);
+                    }
+                    
+                    if (semIp.length > 0) {
+                        const optGroup = document.createElement('optgroup');
+                        optGroup.label = 'Sem IP Configurado';
+                        semIp.forEach(i => {
+                            const opt = document.createElement('option');
+                            opt.value = i.name;
+                            opt.textContent = i.name;
+                            optGroup.appendChild(opt);
+                        });
+                        select.appendChild(optGroup);
+                    }
+                } else {
+                    select.innerHTML = '<option value="">Erro ao carregar interfaces</option>';
+                }
+            } catch (err) {
+                select.innerHTML = '<option value="">Erro de conexão</option>';
+            }
+        }
+
+        document.getElementById('configForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Verificar se algum campo está marcado como inválido no DOM
+            const invalidFields = document.querySelectorAll('input[data-invalid="true"]');
+            if (invalidFields.length > 0) {
+                const resultDiv = document.getElementById('configResult');
+                resultDiv.innerHTML = `❌ Existem campos inválidos. Corrija-os e tente novamente.`;
+                resultDiv.className = 'status-msg error';
+                
+                // Dar foco no primeiro campo com erro
+                invalidFields[0].focus();
+                return;
+            }
+
+            const loader = document.getElementById('configLoader');
+            const resultDiv = document.getElementById('configResult');
+            
+            let params = {};
+            for(let p of currentConfigParams) {
+                const val = document.getElementById(`param_${p}`).value;
+                if(!val) {
+                    alert(`Preencha o campo ${p}`);
+                    return;
+                }
+                params[p] = val;
+            }
+
+            if (params['grupo'] === '_novo_') {
+                const novoNome = document.getElementById('novo_grupo_nome').value.trim();
+                if (!novoNome) {
+                    alert("O nome do novo grupo é obrigatório!");
+                    document.getElementById('novo_grupo_nome').focus();
+                    return;
+                }
+                params['nome_grupo_novo'] = novoNome;
+                const checkboxes = document.querySelectorAll('input[name="permissoes_grupo"]:checked');
+                let perms = [];
+                checkboxes.forEach(cb => perms.push(cb.value));
+                params['permissoes'] = perms;
+            }
+
+            loader.classList.remove('hidden');
+            resultDiv.innerHTML = '';
+            resultDiv.className = 'status-msg';
+
+            try {
+                const payload = {
+                    ...getCredentials(),
+                    config_id: currentConfigId,
+                    params: params
+                };
+                
+                const res = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                loader.classList.add('hidden');
+                if(data.status === 'success') {
+                    let validMsg = data.is_valid ? "✔ Validação concluída. A configuração está responsiva no roteador." : "⚠️ A validação detectou um possível problema na resposta.";
+                    let validClass = data.is_valid ? "success-text" : "error-text";
+                    
+                    let html = `<div>✅ Configuração Aplicada com Sucesso!</div>`;
+                    html += `<div class="${validClass}" style="margin-top: 5px; font-size: 0.9rem;">${validMsg}</div>`;
+                    
+                    if (data.has_revert) {
+                        dynamicRevertCmd = data.revert_cmd_dynamic || null;
+                        html += `
+                        <div style="margin-top: 15px;">
+                            <button class="btn secondary-btn" onclick="reverterConfiguracao('${configId}')" style="border-color: #ef4444; color: #ef4444;">Desfazer Alteração</button>
+                        </div>
+                        `;
+                    }
+                    
+                    resultDiv.innerHTML = html;
+                    resultDiv.classList.add('success');
+                    
+                    startAutoReturn();
+                } else {
+                    resultDiv.innerHTML = `❌ Erro: ${data.message}`;
+                    resultDiv.classList.add('error');
+                }
+            } catch(e) {
+                loader.classList.add('hidden');
+                resultDiv.innerHTML = `❌ Falha na requisição.`;
+                resultDiv.classList.add('error');
+            }
+        });
+
+        async function reverterConfiguracao(configId) {
+            stopAutoReturn();
+            const loader = document.getElementById('configLoader');
+            const resultDiv = document.getElementById('configResult');
+            
+            let params = {};
+            for(let p of currentConfigParams) {
+                const val = document.getElementById(`param_${p}`).value;
+                params[p] = val;
+            }
+
+            if (params['grupo'] === '_novo_') {
+                const novoNome = document.getElementById('novo_grupo_nome').value.trim();
+                if (!novoNome) {
+                    alert("Para desfazer/excluir o grupo, o nome do grupo precisa estar preenchido.");
+                    document.getElementById('novo_grupo_nome').focus();
+                    return;
+                }
+                params['nome_grupo_novo'] = novoNome;
+                const checkboxes = document.querySelectorAll('input[name="permissoes_grupo"]:checked');
+                let perms = [];
+                checkboxes.forEach(cb => perms.push(cb.value));
+                params['permissoes'] = perms;
+            }
+
+            loader.classList.remove('hidden');
+            resultDiv.innerHTML = '';
+            resultDiv.className = 'status-msg';
+            
+            try {
+                const payload = {
+                    ...getCredentials(),
+                    config_id: configId,
+                    params: params,
+                    revert_cmd_dynamic: dynamicRevertCmd
+                };
+                
+                const res = await fetch('/api/revert', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                loader.classList.add('hidden');
+                if (data.status === 'success') {
+                    resultDiv.innerHTML = `✅ ${data.message}`;
+                    resultDiv.classList.add('success');
+                    startAutoReturn();
+                } else {
+                    resultDiv.innerHTML = `❌ Erro ao desfazer: ${data.message}`;
+                    resultDiv.classList.add('error');
+                }
+            } catch (e) {
+                loader.classList.add('hidden');
+                resultDiv.innerHTML = `❌ Falha na requisição.`;
+                resultDiv.classList.add('error');
+            }
+        }
+        
+        function removerConfiguracaoDireto() {
+            if (currentConfigId) {
+                reverterConfiguracao(currentConfigId);
+            }
+        }
+
+        function voltarAuditoria() {
+            document.getElementById('auditResults').classList.add('hidden');
+            document.getElementById('auditLoader').classList.add('hidden');
+            document.getElementById('auditContent').innerHTML = '';
+            document.querySelector('.scenario-grid').classList.remove('hidden');
+        }
+
+        function voltarConfiguracao() {
+            stopAutoReturn();
+            document.querySelectorAll('.nav-subitem').forEach(el => el.classList.remove('active'));
+            document.getElementById('configFormContainer').classList.add('hidden');
+            document.getElementById('configMenu').classList.remove('hidden');
+            document.getElementById('configMenu').innerHTML = `
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); opacity: 0.5; margin-top: 50px;">
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">⚙️</div>
+                    <h3>Selecione uma configuração no menu lateral</h3>
+                </div>
+            `;
+            document.getElementById('configResult').innerHTML = '';
+            document.getElementById('configResult').className = 'status-msg';
+        }
+
+        // --- Ferramentas Logic ---
+        function updateToolInputs() {
+            const tool = document.getElementById('toolSelector').value;
+            const container = document.getElementById('toolInputs');
+            let html = '';
+            
+            const baseInputStyle = "width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; margin-top: 5px;";
+            
+            if (['ping', 'traceroute'].includes(tool)) {
+                html += `
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">IP ALVO</label>
+                        <input type="text" id="tool_alvo" placeholder="Ex: 8.8.8.8" style="${baseInputStyle}">
+                    </div>
+                `;
+            } else if (tool === 'mac-ping') {
+                html += `
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">MAC ALVO</label>
+                        <input type="text" id="tool_alvo" placeholder="Ex: 00:11:22:33:44:55" style="${baseInputStyle}">
+                    </div>
+                `;
+            } else if (['torch', 'ip-scan'].includes(tool)) {
+                html += `
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">INTERFACE</label>
+                        <select id="param_tool_alvo" class="modern-select" style="${baseInputStyle}">
+                            <option value="">Carregando interfaces...</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">DURAÇÃO (segundos)</label>
+                        <input type="number" id="tool_duration" value="10" min="5" max="60" style="${baseInputStyle}">
+                    </div>
+                `;
+            } else if (tool === 'btest') {
+                html += `
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">IP ALVO (BTEST SERVER)</label>
+                        <input type="text" id="tool_alvo" placeholder="Ex: 192.0.2.2" style="${baseInputStyle}">
+                    </div>
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">DURAÇÃO (segundos)</label>
+                        <input type="number" id="tool_duration" value="10" min="5" max="60" style="${baseInputStyle}">
+                    </div>
+                `;
+            } else if (tool === 'profile') {
+                html += `
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="color: var(--text-muted); font-size: 0.8rem;">DURAÇÃO (segundos)</label>
+                        <input type="number" id="tool_duration" value="10" min="5" max="60" style="${baseInputStyle}">
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+            
+            if (['torch', 'ip-scan'].includes(tool)) {
+                loadInterfacesDropdown('tool_alvo');
+            }
+        }
+
+        async function runTool() {
+            const tool = document.getElementById('toolSelector').value;
+            let params = {};
+            
+            const alvoInput = document.getElementById('tool_alvo') || document.getElementById('param_tool_alvo');
+            if (alvoInput) {
+                if (!alvoInput.value.trim()) {
+                    alert("Preencha o campo obrigatório.");
+                    alvoInput.focus();
+                    return;
+                }
+                params['alvo'] = alvoInput.value.trim();
+            }
+            
+            const durationInput = document.getElementById('tool_duration');
+            if (durationInput) {
+                params['duration'] = durationInput.value;
+            }
+            
+            document.getElementById('toolLoader').classList.remove('hidden');
+            document.getElementById('btnRunTool').disabled = true;
+            document.getElementById('toolOutput').innerText = 'Executando...\n';
+            
+            try {
+                const payload = {
+                    ...getCredentials(),
+                    tool: tool,
+                    params: params
+                };
+                
+                const res = await fetch('/api/ferramentas', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    document.getElementById('toolOutput').innerText = data.saida || "Nenhuma saída retornada.";
+                } else {
+                    document.getElementById('toolOutput').innerText = `ERRO: ${data.message}`;
+                }
+            } catch (err) {
+                document.getElementById('toolOutput').innerText = `ERRO DE CONEXÃO: ${err.message}`;
+            } finally {
+                document.getElementById('toolLoader').classList.add('hidden');
+                document.getElementById('btnRunTool').disabled = false;
+            }
+        }
+
+        async function testarDnsSugestoes(btn, inputId) {
+            btn.innerHTML = '⚡ Testando DNS... <span class="spinner" style="width:15px; height:15px; border-width:2px; display:inline-block; vertical-align:middle;"></span>';
+            btn.disabled = true;
+            
+            const container = document.getElementById('dnsSuggestionsContainer');
+            container.innerHTML = '';
+
+            try {
+                const res = await fetch('/api/test_dns', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(getCredentials())
+                });
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    // Preencher o input automaticamente com os 2 melhores
+                    const best2 = data.results.slice(0, 2).map(d => d.ip).join(',');
+                    const input = document.getElementById(inputId);
+                    if (input && !input.value) {
+                        input.value = best2;
+                        input.style.borderColor = 'var(--success)';
+                        setTimeout(() => input.style.borderColor = 'var(--glass-border)', 2000);
+                    }
+
+                    // Renderizar os botões de sugestão
+                    data.results.forEach((dns, index) => {
+                        let colorClass = dns.avg_ms < 50 ? 'success' : (dns.avg_ms < 100 ? 'accent' : 'error');
+                        let msText = dns.avg_ms === 9999 ? 'Timeout' : `${dns.avg_ms}ms`;
+                        
+                        let tag = document.createElement('button');
+                        tag.type = 'button';
+                        tag.className = `btn secondary-btn`;
+                        tag.style.cssText = `padding: 4px 8px; font-size: 0.75rem; border-color: var(--${colorClass}); margin-right: 5px; margin-bottom: 5px;`;
+                        tag.innerHTML = `<strong>${dns.name}</strong> <span style="color: var(--${colorClass})">${msText}</span>`;
+                        
+                        tag.onclick = () => {
+                            if (input) {
+                                let current = input.value.split(',').map(s => s.trim()).filter(Boolean);
+                                if (!current.includes(dns.ip)) {
+                                    current.push(dns.ip);
+                                    input.value = current.join(',');
+                                }
+                            }
+                        };
+                        container.appendChild(tag);
+                    });
+                } else {
+                    alert(`Erro: ${data.message}`);
+                }
+            } catch (err) {
+                alert(`Erro de Conexão: ${err.message}`);
+            } finally {
+                btn.innerHTML = '⚡ Refazer Teste DNS';
+                btn.disabled = false;
+            }
+        }
+        async function scanWireless() {
+            const btn = document.getElementById('btnScanWireless');
+            const loader = document.getElementById('wirelessLoader');
+            const resultsDiv = document.getElementById('wirelessResults');
+            
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+            resultsDiv.innerHTML = '';
+            
+            try {
+                const res = await fetch('/api/wireless_analyze', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(getCredentials())
+                });
+                const data = await res.json();
+                
+                loader.classList.add('hidden');
+                
+                if (data.status === 'success') {
+                    if (data.analises.length === 0) {
+                        resultsDiv.innerHTML = `<p style="color: var(--success); text-align: center;">✅ Nenhuma interface wireless ativa encontrada ou não há problemas aparentes.</p>`;
+                        return;
+                    }
+                    
+                    data.analises.forEach(iface => {
+                        let issuesHtml = "";
+                        if (iface.issues.length === 0) {
+                            issuesHtml = `<p style="color: var(--success);">✅ Tudo certo com esta interface!</p>`;
+                        } else {
+                            iface.issues.forEach(iss => {
+                                let fixBtn = iss.fixable ? `<button class="btn accent-btn" style="padding: 4px 8px; font-size: 0.8rem; margin-top: 10px;" onclick="fixWireless('${iface.interface}', '${iss.id}', this)">Corrigir Automaticamente</button>` : '';
+                                issuesHtml += `
+                                    <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--error); padding: 10px; margin-bottom: 10px; border-radius: 4px;">
+                                        <div style="font-weight: bold; color: #fca5a5;">⚠️ ${iss.issue}</div>
+                                        <div style="color: #d1d5db; font-size: 0.9rem; margin-top: 5px;">${iss.sugestao}</div>
+                                        ${fixBtn}
+                                    </div>
+                                `;
+                            });
+                        }
+                        
+                        resultsDiv.innerHTML += `
+                            <div class="result-block" style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
+                                <h3 style="margin-bottom: 15px; color: var(--primary);">Interface: ${iface.interface}</h3>
+                                ${issuesHtml}
+                            </div>
+                        `;
+                    });
+                } else {
+                    resultsDiv.innerHTML = `<p style="color: var(--error); text-align: center;">❌ Erro: ${data.message}</p>`;
+                }
+            } catch (err) {
+                loader.classList.add('hidden');
+                resultsDiv.innerHTML = `<p style="color: var(--error); text-align: center;">❌ Erro de conexão: ${err.message}</p>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        async function fixWireless(iface, issueId, btnElement) {
+            btnElement.disabled = true;
+            btnElement.innerHTML = 'Aplicando... <span class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle;"></span>';
+            
+            try {
+                const payload = { ...getCredentials(), interface: iface, issue_id: issueId };
+                const res = await fetch('/api/wireless_fix', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    btnElement.innerHTML = '✅ Corrigido';
+                    btnElement.style.backgroundColor = 'var(--success)';
+                    btnElement.style.color = 'black';
+                } else {
+                    btnElement.innerHTML = '❌ Erro';
+                    btnElement.disabled = false;
+                    alert("Falha ao aplicar correção: " + data.message);
+                }
+            } catch (err) {
+                btnElement.innerHTML = '❌ Falha';
+                btnElement.disabled = false;
+                alert("Erro de conexão: " + err.message);
+            }
+        }
+
+        async function sendSystemAction(action) {
+            const actName = action === 'reboot' ? 'Reiniciar' : 'Desligar';
+            if (!confirm(`Tem certeza que deseja ${actName} o equipamento?`)) return;
+            
+            try {
+                const res = await fetch('/api/system_action', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({...getCredentials(), action: action})
+                });
+                const data = await res.json();
+                
+                alert(data.message || (data.status === 'success' ? "Ação enviada!" : "Erro na ação."));
+                
+                if (data.status === 'success') {
+                    if (action === 'reboot') {
+                        // Desconectar o front-end após mandar reiniciar, para evitar erros
+                        logout();
+                    }
+                }
+            } catch (err) {
+                // Se der erro de fetch, geralmente significa que a conexão fechou de fato por causa do reboot
+                alert(`Comando enviado. O equipamento possivelmente já iniciou o processo de ${actName}.`);
+                logout();
+            }
+        }
+
+
+        // Initialize tool inputs on load
+        window.addEventListener('DOMContentLoaded', () => {
+            updateToolInputs();
+        });
+
+        // --- Auto Login Check ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedHost = sessionStorage.getItem('mikrotik_host');
+            const savedUser = sessionStorage.getItem('mikrotik_user');
+            const savedPass = sessionStorage.getItem('mikrotik_pass');
+            
+            if (savedHost && savedUser && savedPass) {
+                document.getElementById('host').value = savedHost;
+                document.getElementById('username').value = savedUser;
+                document.getElementById('password').value = savedPass;
+                // Dispara o evento de submit do form para validar e entrar direto
+                document.getElementById('btnConnect').click();
+            }
+        });
+    </script>
+</body>
+</html>
