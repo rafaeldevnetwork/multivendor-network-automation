@@ -1,0 +1,28 @@
+# Ambientes Virtuais
+venv/
+.venv/
+env/
+
+# Ficheiros de ambiente (Credenciais)
+.env
+secret.key
+
+# Ficheiros de Log
+logs/*.log
+*.log
+
+# Ficheiros compilados Python
+__pycache__/
+*.pyc
+
+# Relatórios internos da fábrica
+.factory/
+
+# Chaves, certificados e exports de dispositivos (podem conter segredos)
+*.pem
+*.key
+*.rsc
+backups/
+
+# Inventario real (use apenas devices_mock.yaml no repositorio)
+config/devices.yaml
