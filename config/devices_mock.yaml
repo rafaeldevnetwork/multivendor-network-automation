@@ -1,0 +1,38 @@
+# Inventário MOCK para testes. Apenas IPs de documentação (RFC 5737).
+# Sem credenciais: usuário e senha vêm do .env (ROUTER_USER / ROUTER_PASS).
+# O inventário real deve ficar fora do repositório.
+
+devices:
+  - name: mikrotik-edge-01
+    vendor: mikrotik
+    device_type: mikrotik_routeros
+    host: 192.0.2.10
+    port: 22
+    role: edge-router
+
+  - name: mikrotik-edge-02
+    vendor: mikrotik
+    device_type: mikrotik_routeros
+    host: 192.0.2.11
+    port: 22
+    role: edge-router
+
+  - name: cisco-core-01
+    vendor: cisco
+    device_type: cisco_ios
+    host: 198.51.100.10
+    port: 22
+    role: core-switch
+
+  - name: cisco-access-01
+    vendor: cisco
+    device_type: cisco_ios
+    host: 198.51.100.20
+    port: 22
+    role: access-switch
+
+  - name: zabbix-server
+    vendor: zabbix
+    host: 203.0.113.10
+    port: 443
+    role: monitoring
