@@ -465,15 +465,23 @@ def conectar_ssh(
     mensagem é devolvida ao cliente web; por isso a senha nunca entra nela nem
     no log.
     """
-    device = {
-        'device_type': 'mikrotik_routeros',
-        'host': host,
-        'username': username,
-        'password': password,
-        'port': int(port),
-        'global_delay_factor': SSH_GLOBAL_DELAY_FACTOR,
-    }
     try:
+        try:
+            porta_ssh = int(port)
+            if not 1 <= porta_ssh <= 65535:
+                raise ValueError(porta_ssh)
+        except (TypeError, ValueError):
+            # Conversão isolada para não confundir ValueError do Netmiko com porta inválida.
+            logger.warning("Porta SSH inválida informada para %s", host)
+            return None, "Porta SSH inválida: informe um inteiro entre 1 e 65535."
+        device = {
+            'device_type': 'mikrotik_routeros',
+            'host': host,
+            'username': username,
+            'password': password,
+            'port': porta_ssh,
+            'global_delay_factor': SSH_GLOBAL_DELAY_FACTOR,
+        }
         conn = ConnectHandler(**device)
         return conn, None
     except NetmikoAuthenticationException:
