@@ -94,3 +94,7 @@ Detalhes das rotas, das variáveis lidas por cada programa, das diferenças entr
 - `config/devices_mock.yaml` usa apenas IPs de documentação (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) e não contém credenciais.
 - A interface web não tem autenticação própria, aceita o host informado pelo cliente, não valida parâmetros no back-end e não usa HTTPS. Execute apenas em rede de gerência confiável, em `127.0.0.1` (padrão), com `FLASK_DEBUG=false`. Detalhes em [`src/mikrotik/README.md`](src/mikrotik/README.md#limitações-conhecidas-e-uso-seguro).
 - Inventários reais e exports de equipamentos devem ficar fora do repositório.
+
+## Licença
+
+Distribuído sob a licença MIT. Veja o arquivo [LICENSE](LICENSE).
